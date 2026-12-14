@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Typing Speed Test — тест скорости печати</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&display=swap');
+:root{--ink:#121212;--paper:#e8e4da;--yellow:#ffd400;--soft:rgba(232,228,218,.05);--line:rgba(232,228,218,.12);--muted:rgba(232,228,218,.4)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;background:var(--ink);color:var(--paper);min-height:100vh;display:flex;justify-content:center;padding:44px 18px}
+.app{width:100%;max-width:860px}
+h1{font-size:30px;font-weight:800;text-transform:uppercase;letter-spacing:-1px}
+h1 span{background:var(--yellow);color:var(--ink);padding:0 8px}
+.sub{color:var(--muted);margin:8px 0 26px;font-size:13px}
+.opts{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.opts span{color:var(--muted);font-size:12px;width:70px;text-transform:uppercase}
+.opts button{background:none;border:1px solid transparent;color:var(--muted);padding:6px 12px;cursor:pointer;font-size:14px;font-family:inherit}
+.opts button:hover{color:var(--paper)}
+.opts button.active{color:var(--yellow);border-color:var(--yellow)}
+.live{display:flex;gap:30px;margin:22px 0 14px;font-size:13px;color:var(--muted);text-transform:uppercase}
+.live b{color:var(--yellow);font-size:34px;margin-right:6px;font-weight:800}
+.text{border:1px solid var(--line);padding:28px;font-size:23px;line-height:1.75;min-height:180px;cursor:text;position:relative;user-select:none;word-break:break-word}
+.text span{color:var(--muted)}
+.text span.ok{color:var(--paper)}
+.text span.bad{color:var(--ink);background:var(--yellow)}
+.text span.cur{box-shadow:-2px 0 0 var(--yellow);animation:blink 1s infinite}
+@keyframes blink{50%{box-shadow:-2px 0 0 transparent}}
+.hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(18,18,18,.88);font-size:15px;color:var(--paper)}
+.hint::before{content:"▶";color:var(--yellow);margin-right:10px}
+#input{position:absolute;opacity:0;pointer-events:none;left:0;top:0;width:1px;height:1px}
+.bar{display:flex;justify-content:center;margin-top:18px}
+.btn{background:none;color:var(--muted);border:1px solid var(--line);padding:10px 20px;cursor:pointer;font-size:14px;font-family:inherit}
+.btn:hover{color:var(--paper);border-color:var(--paper)}
+.result{display:none;border:2px solid var(--yellow);padding:26px;margin-top:22px}
+.result.show{display:block}
+.result h2{font-size:14px;margin-bottom:16px;text-transform:uppercase;letter-spacing:2px;color:var(--yellow)}
+.res-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line)}
+.res-grid div{background:var(--ink);padding:16px;text-align:center}
+.res-grid b{display:block;font-size:34px;font-weight:800}
+.res-grid div:first-child b{color:var(--yellow)}
+.res-grid span{font-size:11px;color:var(--muted);text-transform:uppercase}
+.verdict{margin-top:16px;font-size:14px}
+.history{margin-top:30px}
+.history h3{font-size:12px;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:2px;font-weight:400}
+.history table{width:100%;border-collapse:collapse;font-size:13px}
+.history td,.history th{padding:8px;text-align:left;border-bottom:1px solid var(--line)}
+.history th{color:var(--muted);font-weight:400}
+@media(max-width:600px){.res-grid{grid-template-columns:1fr 1fr}.text{font-size:18px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1><span>Type</span> fast_</h1>
+  <p class="sub">Проверьте, сколько слов в минуту вы печатаете. Таймер стартует с первой нажатой клавиши.</p>
+  <div class="opts" id="timeOpts"><span>Время:</span><button data-t="15">15 с</button><button data-t="30" class="active">30 с</button><button data-t="60">60 с</button></div>
+  <div class="opts" id="langOpts"><span>Язык:</span><button data-l="ru" class="active">Русский</button><button data-l="en">English</button></div>
+  <div class="live"><div><b id="timeLeft">30</b>сек</div><div><b id="wpmLive">0</b>сл/мин</div><div><b id="accLive">100</b>% точность</div></div>
+  <div class="text" id="text"><div class="hint" id="hint">Нажмите сюда и начните печатать</div></div>
+  <input id="input" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="bar"><button class="btn" id="restart">↻ Заново (Tab)</button></div>
+  <div class="result" id="result">
+    <h2>Результат</h2>
+    <div class="res-grid">
+      <div><b id="rWpm">0</b><span>слов в минуту</span></div>
+      <div><b id="rAcc">0%</b><span>точность</span></div>
+      <div><b id="rChars">0</b><span>верных символов</span></div>
+      <div><b id="rErr">0</b><span>ошибок</span></div>
+    </div>
+    <p class="verdict" id="verdict"></p>
+  </div>
+  <div class="history"><h3>Последние попытки</h3><table><thead><tr><th>Дата</th><th>Язык</th><th>Время</th><th>Сл/мин</th><th>Точность</th></tr></thead><tbody id="hist"></tbody></table></div>
+</div>
+<script>
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const WORDS={
+ ru:'время человек год дело жизнь день рука работа слово место лицо друг глаз вопрос дом сторона страна мир случай голова ребенок сила конец вид система часть город отношение женщина деньги земля машина вода отец проблема час право нога решение дверь образ история власть закон война бог голос тысяча книга возможность результат ночь стол имя область статья число компания народ жена группа развитие процесс суд условие средство начало свет пора путь душа уровень форма связь минута улица вечер качество мысль дорога мать действие месяц государство язык любовь взгляд мама век школа цель общество деятельность организация президент комната порядок момент театр письмо утро помощь ситуация роль рубль смысл состояние квартира орган внимание тело труд сын мера смерть рынок программа задача предприятие окно разговор правительство семья производство информация положение центр ответ муж автор стена интерес федерация правило управление мужчина идея партия совет счет сердце движение вещь материал неделя чувство глава наука ряд газета причина плечо цена план речь точка основа товарищ культура данные мнение документ институт ход проект встреча директор срок палец опыт служба судьба девушка очередь лес состав член количество событие объект зал создание значение период шаг брат искусство структура номер пример исследование гражданин начальник принцип солнце'.split(' '),
+ en:'the be to of and a in that have it for not on with he as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us is was are has had were said did made find long down very still between life world school still try last never home small place great old high little hand part number move each tell keep'.split(' ')
+};
+let duration=30, lang='ru', chars=[], pos=0, errors=0, correct=0, started=false, finished=false, timer=null, startTime=0, history=store.get('ts-history',[]);
+const $=id=>document.getElementById(id);
+function gen(){const w=WORDS[lang];let a=[];for(let i=0;i<120;i++)a.push(w[Math.floor(Math.random()*w.length)]);return a.join(' ')}
+function reset(){
+  clearInterval(timer);started=false;finished=false;pos=0;errors=0;correct=0;
+  const t=gen();chars=[...t];
+  $('text').innerHTML='<div class="hint" id="hint">Нажмите сюда и начните печатать</div>'+chars.map(c=>`<span>${c===' '?' ':c}</span>`).join('');
+  $('timeLeft').textContent=duration;$('wpmLive').textContent=0;$('accLive').textContent=100;
+  $('result').classList.remove('show');$('input').value='';
+  mark();
+  if(document.activeElement===$('input'))$('hint').style.display='none';
+  $('text').scrollTop=0;
+}
+function spans(){return $('text').querySelectorAll('span')}
+function mark(){const s=spans();s.forEach(x=>x.classList.remove('cur'));if(s[pos])s[pos].classList.add('cur');
+  const cur=s[pos];if(cur){const box=$('text');const top=cur.offsetTop;if(top>box.clientHeight*0.6&&s.length){}}}
+function elapsed(){return (Date.now()-startTime)/1000}
+function stats(){const min=Math.max(elapsed(),1)/60;const wpm=Math.round(correct/5/min);const acc=correct+errors?Math.round(correct/(correct+errors)*100):100;return{wpm,acc}}
+function tick(){const left=Math.max(0,duration-Math.floor(elapsed()));$('timeLeft').textContent=left;const s=stats();$('wpmLive').textContent=s.wpm;$('accLive').textContent=s.acc;if(left<=0)finish()}
+function finish(){
+  clearInterval(timer);finished=true;
+  const min=duration/60, wpm=Math.round(correct/5/min), acc=correct+errors?Math.round(correct/(correct+errors)*100):0;
+  $('rWpm').textContent=wpm;$('rAcc').textContent=acc+'%';$('rChars').textContent=correct;$('rErr').textContent=errors;
+  const best=Math.max(0,...history.filter(h=>h.lang===lang).map(h=>h.wpm));
+  $('verdict').textContent=(wpm>best&&history.length?'🏆 Новый рекорд! ':'')+(wpm<20?'Хорошее начало — практикуйтесь каждый день.':wpm<40?'Неплохо! Это средняя скорость.':wpm<60?'Отлично! Вы печатаете быстрее большинства.':'Невероятно! Профессиональный уровень.');
+  $('result').classList.add('show');
+  history.unshift({date:new Date().toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),lang,dur:duration,wpm,acc});
+  history=history.slice(0,8);store.set('ts-history',history);renderHist();
+}
+function renderHist(){$('hist').innerHTML=history.length?history.map(h=>`<tr><td>${h.date}</td><td>${h.lang==='ru'?'RU':'EN'}</td><td>${h.dur} с</td><td>${h.wpm}</td><td>${h.acc}%</td></tr>`).join(''):'<tr><td colspan="5" style="color:var(--muted)">Пока нет попыток</td></tr>'}
+function type(ch){
+  if(finished)return;
+  if(!started){started=true;startTime=Date.now();timer=setInterval(tick,200)}
+  const s=spans();
+  if(ch==='\b'){if(pos>0){pos--;if(s[pos].classList.contains('ok'))correct--;s[pos].classList.remove('ok','bad')}mark();return}
+  if(pos>=chars.length)return;
+  if(ch===chars[pos]){s[pos].classList.add('ok');correct++}else{s[pos].classList.add('bad');errors++}
+  pos++;mark();
+  if(s[pos]){const box=$('text');const r=s[pos].getBoundingClientRect(),b=box.getBoundingClientRect();if(r.bottom>b.bottom-20)box.scrollTop+=r.bottom-b.bottom+40}
+}
+$('text').onclick=()=>{$('input').focus();$('hint').style.display='none'};
+$('input').addEventListener('blur',()=>{const h=$('hint');if(h&&!finished)h.style.display='flex'});
+$('input').addEventListener('keydown',e=>{
+  if(e.key==='Tab'){e.preventDefault();reset();$('input').focus();return}
+  if(e.key==='Backspace'){e.preventDefault();type('\b');return}
+});
+$('input').addEventListener('input',e=>{const v=e.target.value;for(const c of v)type(c);e.target.value=''});
+document.addEventListener('keydown',e=>{if(e.key==='Tab'&&document.activeElement!==$('input')){e.preventDefault();reset()}});
+$('restart').onclick=()=>{reset();$('input').focus();$('hint').style.display='none'};
+document.querySelectorAll('#timeOpts button').forEach(b=>b.onclick=()=>{duration=+b.dataset.t;document.querySelectorAll('#timeOpts button').forEach(x=>x.classList.toggle('active',x===b));reset()});
+document.querySelectorAll('#langOpts button').forEach(b=>b.onclick=()=>{lang=b.dataset.l;document.querySelectorAll('#langOpts button').forEach(x=>x.classList.toggle('active',x===b));reset()});
+$('text').style.maxHeight='260px';$('text').style.overflow='hidden';
+reset();renderHist();
+</script>
+</body>
+</html>
